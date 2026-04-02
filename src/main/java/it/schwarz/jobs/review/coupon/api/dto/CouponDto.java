@@ -1,11 +1,13 @@
 package it.schwarz.jobs.review.coupon.api.dto;
 
+import it.schwarz.jobs.review.coupon.domain.entity.Coupon;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 public record CouponDto(
         @NotNull
@@ -28,5 +30,21 @@ public record CouponDto(
 
         @NotNull
         @Min(0)
-        long applicationCount) {
+        long applicationCount,
+
+        Instant validFrom,
+
+        Instant validUntil) {
+
+        public static CouponDto of(Coupon coupon) {
+                return new CouponDto(
+                        coupon.getCode(),
+                        coupon.getDiscount().toBigDecimal(),
+                        coupon.getMinBasketValue().toBigDecimal(),
+                        coupon.getDescription(),
+                        coupon.getApplicationCount(),
+                        coupon.getValidFrom(),
+                        coupon.getValidUntil()
+                );
+        }
 }

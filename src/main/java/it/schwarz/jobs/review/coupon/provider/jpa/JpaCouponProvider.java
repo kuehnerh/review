@@ -4,13 +4,19 @@ import it.schwarz.jobs.review.coupon.domain.entity.AmountOfMoney;
 import it.schwarz.jobs.review.coupon.domain.entity.Coupon;
 import it.schwarz.jobs.review.coupon.domain.entity.CouponApplications;
 import it.schwarz.jobs.review.coupon.domain.usecase.CouponProvider;
-import org.springframework.transaction.annotation.Transactional;
+import it.schwarz.jobs.review.coupon.provider.DuplicateCouponException;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 
 public class JpaCouponProvider implements CouponProvider {
+
+    protected final Logger logger = LoggerFactory.getLogger(getClass());
 
     private final CouponJpaRepository couponJpaRepository;
     private final ApplicationJpaRepository applicationRepository;
@@ -21,21 +27,19 @@ public class JpaCouponProvider implements CouponProvider {
     }
 
     @Override
-    @Transactional
     public Coupon createCoupon(Coupon coupon) {
         if (couponJpaRepository.existsById(coupon.getCode())) {
-            throw new IllegalStateException("Coupon already exists: " + coupon.getCode());
+            throw new DuplicateCouponException("Coupon already exists: " + coupon.getCode());
         }
         var toPersist = domainToJpa(coupon);
         var persisted = couponJpaRepository.save(toPersist);
+        logger.info("Coupon created: {}", coupon.getCode());
         return jpaToDomain(persisted);
     }
 
     @Override
-    public List<Coupon> findAll() {
-        return couponJpaRepository.findAll().stream()
-                .map(this::jpaToDomain)
-                .toList();
+    public Page<Coupon> findAll(Pageable pageable) {
+        return couponJpaRepository.findAll(pageable).map(this::jpaToDomain);
     }
 
     @Override
@@ -66,9 +70,12 @@ public class JpaCouponProvider implements CouponProvider {
                 coupon.getCode(),
                 coupon.getDiscount().toBigDecimal(),
                 coupon.getDescription(),
-                coupon.getMinBasketValue().toBigDecimal()
+                coupon.getMinBasketValue().toBigDecimal(),
+                coupon.getValidFrom(),
+                coupon.getValidUntil()
         );
     }
+
 
     private Coupon jpaToDomain(CouponJpaEntity couponJpaEntity) {
 
@@ -77,7 +84,9 @@ public class JpaCouponProvider implements CouponProvider {
                 AmountOfMoney.of(couponJpaEntity.getDiscount()),
                 AmountOfMoney.of(couponJpaEntity.getMinBasketValue()),
                 couponJpaEntity.getDescription(),
-                couponJpaEntity.getApplications() == null ? 0 : couponJpaEntity.getApplications().size()
+                couponJpaEntity.getApplications() == null ? 0 : couponJpaEntity.getApplications().size(),
+                couponJpaEntity.getValidFrom(),
+                couponJpaEntity.getValidUntil()
         );
     }
 

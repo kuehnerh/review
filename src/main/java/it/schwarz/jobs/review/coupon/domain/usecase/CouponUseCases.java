@@ -4,10 +4,19 @@ import it.schwarz.jobs.review.coupon.domain.entity.ApplicationResult;
 import it.schwarz.jobs.review.coupon.domain.entity.Basket;
 import it.schwarz.jobs.review.coupon.domain.entity.Coupon;
 import it.schwarz.jobs.review.coupon.domain.entity.CouponApplications;
+import it.schwarz.jobs.review.coupon.provider.DuplicateCouponException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.time.Instant;
+
 
 public class CouponUseCases {
+
+    protected final Logger logger = LoggerFactory.getLogger(getClass());
 
     private final CouponProvider couponProvider;
 
@@ -15,18 +24,21 @@ public class CouponUseCases {
         this.couponProvider = couponProvider;
     }
 
+    @Transactional
     public Coupon createCoupon(Coupon coupon) {
         try {
             return couponProvider.createCoupon(coupon);
-        } catch (IllegalStateException ex) {
+        } catch (DuplicateCouponException ex) {
             throw new CouponAlreadyExistsException(ex.getMessage());
         }
     }
 
-    public List<Coupon> findAllCoupons() {
-        return couponProvider.findAll();
+    @Transactional(readOnly = true)
+    public Page<Coupon> findAllCoupons(Pageable pageable) {
+        return couponProvider.findAll(pageable);
     }
 
+    @Transactional(readOnly = true)
     public CouponApplications getApplications(String couponCode) {
         var foundCouponApplications = couponProvider.getCouponApplications(couponCode);
         if (foundCouponApplications.isEmpty()) {
@@ -35,6 +47,7 @@ public class CouponUseCases {
         return foundCouponApplications.get();
     }
 
+    @Transactional
     public ApplicationResult applyCoupon(Basket basket, String couponCode) {
 
         var basketValue = basket.getValue();
@@ -58,9 +71,19 @@ public class CouponUseCases {
                     "The basket value (" + basketValue.toBigDecimal() + ") must not be less than the min. allowed basket value (" + couponToApply.getMinBasketValue().toBigDecimal() + ").");
         }
 
+        // Coupon must not be expired
+        var now = Instant.now();
+        if (couponToApply.getValidUntil() != null && now.isAfter(couponToApply.getValidUntil())) {
+            throw new CouponExpiredException("Coupon " + couponCode + " has expired.");
+        }
+
+        if (couponToApply.getValidFrom() != null && now.isBefore(couponToApply.getValidFrom())) {
+            throw new CouponNotYetValidException("Coupon " + couponCode + " is not yet valid.");
+        }
+
         // Register the usage of this coupon
         couponProvider.registerCouponApplication(couponToApply.getCode());
-
+        logger.info("Coupon applied: code={}, basketValue={}", couponCode, basketValue.toBigDecimal());
         // Apply
         return new ApplicationResult(basket, couponToApply);
     }
