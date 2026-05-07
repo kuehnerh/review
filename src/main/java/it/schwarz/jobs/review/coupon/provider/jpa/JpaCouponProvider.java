@@ -32,6 +32,7 @@ public class JpaCouponProvider implements CouponProvider {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Coupon> findAll() {
         return couponJpaRepository.findAll().stream()
                 .map(this::jpaToDomain)
@@ -39,26 +40,29 @@ public class JpaCouponProvider implements CouponProvider {
     }
 
     @Override
+    @Transactional
     public void registerCouponApplication(String couponCode) {
         applicationRepository.save(new ApplicationJpaEntity(
-                couponCode,
+                couponJpaRepository.getReferenceById(couponCode),
                 Instant.now()));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Coupon> findById(String couponCode) {
-        var found = couponJpaRepository.findById(couponCode);
-        return found.map(this::jpaToDomain);
+        return couponJpaRepository.findById(couponCode)
+                .map(this::jpaToDomain);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<CouponApplications> getCouponApplications(String couponCode) {
-        var found = couponJpaRepository.findById(couponCode);
-        return found.map(couponJpaEntity -> new CouponApplications(
-                couponJpaEntity.getCode(),
-                couponJpaEntity.getApplications().stream()
-                        .map(ApplicationJpaEntity::getTimestamp)
-                        .toList()));
+        return couponJpaRepository.findById(couponCode)
+                .map(couponJpaEntity -> new CouponApplications(
+                        couponJpaEntity.getCode(),
+                        couponJpaEntity.getApplications().stream()
+                                .map(ApplicationJpaEntity::getTimestamp)
+                                .toList()));
     }
 
     private CouponJpaEntity domainToJpa(Coupon coupon) {
@@ -71,13 +75,12 @@ public class JpaCouponProvider implements CouponProvider {
     }
 
     private Coupon jpaToDomain(CouponJpaEntity couponJpaEntity) {
-
         return new Coupon(
                 couponJpaEntity.getCode(),
                 AmountOfMoney.of(couponJpaEntity.getDiscount()),
                 AmountOfMoney.of(couponJpaEntity.getMinBasketValue()),
                 couponJpaEntity.getDescription(),
-                couponJpaEntity.getApplications() == null ? 0 : couponJpaEntity.getApplications().size()
+                couponJpaEntity.getApplications().size()
         );
     }
 
