@@ -4,6 +4,7 @@ import it.schwarz.jobs.review.coupon.domain.entity.AmountOfMoney;
 import it.schwarz.jobs.review.coupon.domain.entity.Coupon;
 import it.schwarz.jobs.review.coupon.domain.entity.CouponApplications;
 import it.schwarz.jobs.review.coupon.domain.usecase.CouponProvider;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -23,12 +24,12 @@ public class JpaCouponProvider implements CouponProvider {
     @Override
     @Transactional
     public Coupon createCoupon(Coupon coupon) {
-        if (couponJpaRepository.existsById(coupon.getCode())) {
-            throw new IllegalStateException("Coupon already exists: " + coupon.getCode());
+        try {
+            var persisted = couponJpaRepository.saveAndFlush(domainToJpa(coupon));
+            return jpaToDomain(persisted);
+        } catch (DataIntegrityViolationException ex) {
+            throw new IllegalStateException("Coupon already exists: " + coupon.getCode(), ex);
         }
-        var toPersist = domainToJpa(coupon);
-        var persisted = couponJpaRepository.save(toPersist);
-        return jpaToDomain(persisted);
     }
 
     @Override
