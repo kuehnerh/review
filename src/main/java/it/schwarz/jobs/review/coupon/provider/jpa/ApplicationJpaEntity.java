@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "APPLICATION")
+@Table(name = "APPLICATION", indexes = @Index(name = "IDX_APPLICATION_COUPON_CODE", columnList = "COUPON_CODE"))
 public class ApplicationJpaEntity {
 
     @Id
