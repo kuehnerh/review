@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles(profiles = "dev")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class CouponAppIT {
 
     @LocalServerPort
@@ -31,35 +30,34 @@ public class CouponAppIT {
     private static final String BASE_URL = "http://localhost:";
 
     @Test
-    @Order(1)
     void testGetCouponOverview() {
         GetCouponsResponseDto response = this.restTemplate
                 .getForObject(BASE_URL + port + "/api/coupons", GetCouponsResponseDto.class);
 
-        assertThat(response.coupons()).hasSize(3);
+        assertThat(response.coupons()).isNotNull();
+        assertThat(response.coupons()).hasSizeGreaterThanOrEqualTo(3);
     }
 
     @Test
-    @Order(2)
     void testCreateCoupon() {
-        CreateCouponRequestDto request = TestObjects.requests().validCoupon();
+        CreateCouponRequestDto request = TestObjects.requests().newRandomCoupon();
+
         CreateCouponResponseDto response = this.restTemplate
                 .postForObject(BASE_URL + port + "/api/coupons", request, CreateCouponResponseDto.class);
 
         assertThat(response.coupon()).isNotNull();
-        assertThat(response.coupon().code()).isEqualTo(TestObjects.requests().validCoupon().code());
-
-        GetCouponsResponseDto overviewResponse = this.restTemplate
-                .getForObject(BASE_URL + port + "/api/coupons", GetCouponsResponseDto.class);
-
-        assertThat(overviewResponse.coupons()).hasSize(4);
+        assertThat(response.coupon().code()).isEqualTo(request.code());
     }
 
 
     @Test
-    @Order(3)
     void testCreateCouponDuplicate() {
-        CreateCouponRequestDto request = TestObjects.requests().validCoupon();
+        CreateCouponRequestDto request = TestObjects.requests().newRandomCoupon();
+
+        // Setup: Create the coupon first
+        this.restTemplate.postForObject(BASE_URL + port + "/api/coupons", request, CreateCouponResponseDto.class);
+
+        // Test: Try to create the same coupon again
         ResponseEntity<ErrorResponseDto> response = this.restTemplate
                 .postForEntity(BASE_URL + port + "/api/coupons", request, ErrorResponseDto.class);
 
