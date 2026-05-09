@@ -62,13 +62,30 @@ public class InMemoryCouponProvider implements CouponProvider {
 
     @Override
     public void registerCouponApplication(String couponCode) {
-        // Intentionally left blank, because it is currently not used
+        var existing = couponApplications.stream()
+                .filter(it -> it.getCouponCode().equals(couponCode))
+                .findFirst();
+
+        if (existing.isPresent()) {
+            var updated = new ArrayList<>(existing.get().getApplicationTimestamps());
+            updated.add(Instant.now());
+            couponApplications.remove(existing.get());
+            couponApplications.add(new CouponApplications(couponCode, updated));
+        } else {
+            couponApplications.add(new CouponApplications(couponCode, List.of(Instant.now())));
+        }
     }
 
     @Override
     public Optional<CouponApplications> getCouponApplications(String couponCode) {
-        return couponApplications.stream()
+        if (findById(couponCode).isEmpty()) {
+            return Optional.empty();
+        }
+        var timestamps = couponApplications.stream()
                 .filter(it -> it.getCouponCode().equals(couponCode))
-                .findFirst();
+                .findFirst()
+                .map(CouponApplications::getApplicationTimestamps)
+                .orElse(List.of());
+        return Optional.of(new CouponApplications(couponCode, timestamps));
     }
 }

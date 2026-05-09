@@ -4,6 +4,7 @@ import it.schwarz.jobs.review.coupon.domain.entity.AmountOfMoney;
 import it.schwarz.jobs.review.coupon.domain.entity.Coupon;
 import it.schwarz.jobs.review.coupon.domain.entity.CouponApplications;
 import it.schwarz.jobs.review.coupon.domain.usecase.CouponProvider;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -23,42 +24,46 @@ public class JpaCouponProvider implements CouponProvider {
     @Override
     @Transactional
     public Coupon createCoupon(Coupon coupon) {
-        if (couponJpaRepository.existsById(coupon.getCode())) {
-            throw new IllegalStateException("Coupon already exists: " + coupon.getCode());
+        try {
+            var persisted = couponJpaRepository.saveAndFlush(domainToJpa(coupon));
+            return jpaToDomain(persisted);
+        } catch (DataIntegrityViolationException ex) {
+            throw new IllegalStateException("Coupon already exists: " + coupon.getCode(), ex);
         }
-        var toPersist = domainToJpa(coupon);
-        var persisted = couponJpaRepository.save(toPersist);
-        return jpaToDomain(persisted);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Coupon> findAll() {
-        return couponJpaRepository.findAll().stream()
-                .map(this::jpaToDomain)
+        return couponJpaRepository.findAllWithApplicationCount().stream()
+                .map(this::projectionToDomain)
                 .toList();
     }
 
     @Override
+    @Transactional
     public void registerCouponApplication(String couponCode) {
         applicationRepository.save(new ApplicationJpaEntity(
-                couponCode,
+                couponJpaRepository.getReferenceById(couponCode),
                 Instant.now()));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Coupon> findById(String couponCode) {
-        var found = couponJpaRepository.findById(couponCode);
-        return found.map(this::jpaToDomain);
+        return couponJpaRepository.findById(couponCode)
+                .map(this::jpaToDomain);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<CouponApplications> getCouponApplications(String couponCode) {
-        var found = couponJpaRepository.findById(couponCode);
-        return found.map(couponJpaEntity -> new CouponApplications(
-                couponJpaEntity.getCode(),
-                couponJpaEntity.getApplications().stream()
-                        .map(ApplicationJpaEntity::getTimestamp)
-                        .toList()));
+        return couponJpaRepository.findById(couponCode)
+                .map(couponJpaEntity -> new CouponApplications(
+                        couponJpaEntity.getCode(),
+                        couponJpaEntity.getApplications().stream()
+                                .map(ApplicationJpaEntity::getTimestamp)
+                                .toList()));
     }
 
     private CouponJpaEntity domainToJpa(Coupon coupon) {
@@ -70,14 +75,23 @@ public class JpaCouponProvider implements CouponProvider {
         );
     }
 
-    private Coupon jpaToDomain(CouponJpaEntity couponJpaEntity) {
+    private Coupon projectionToDomain(CouponWithApplicationCount projection) {
+        return new Coupon(
+                projection.getCode(),
+                AmountOfMoney.of(projection.getDiscount()),
+                AmountOfMoney.of(projection.getMinBasketValue()),
+                projection.getDescription(),
+                projection.getApplicationCount()
+        );
+    }
 
+    private Coupon jpaToDomain(CouponJpaEntity couponJpaEntity) {
         return new Coupon(
                 couponJpaEntity.getCode(),
                 AmountOfMoney.of(couponJpaEntity.getDiscount()),
                 AmountOfMoney.of(couponJpaEntity.getMinBasketValue()),
                 couponJpaEntity.getDescription(),
-                couponJpaEntity.getApplications() == null ? 0 : couponJpaEntity.getApplications().size()
+                couponJpaEntity.getApplications().size()
         );
     }
 

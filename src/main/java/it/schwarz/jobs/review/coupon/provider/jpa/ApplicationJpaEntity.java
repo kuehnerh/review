@@ -1,40 +1,38 @@
 package it.schwarz.jobs.review.coupon.provider.jpa;
 
-
 import jakarta.persistence.*;
-
 import java.time.Instant;
 
 @Entity
-@Table(name = "APPLICATION")
+@Table(name = "APPLICATION", indexes = @Index(name = "IDX_APPLICATION_COUPON_CODE", columnList = "COUPON_CODE"))
 public class ApplicationJpaEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID")
-    private long id;
+    private Long id;
 
-    @Column(name = "COUPON_CODE", nullable = false)
-    private String couponCode;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "COUPON_CODE", nullable = false)
+    private CouponJpaEntity coupon;
 
     @Column(name = "TIMESTAMP", nullable = false)
     private Instant timestamp;
 
-
-    public ApplicationJpaEntity() {
+    protected ApplicationJpaEntity() {
     }
 
-    public ApplicationJpaEntity(String code, Instant timestamp) {
-        this.couponCode = code;
+    public ApplicationJpaEntity(CouponJpaEntity coupon, Instant timestamp) {
+        this.coupon = coupon;
         this.timestamp = timestamp;
     }
 
-    public long getId() {
+    public Long getId() {
         return id;
     }
 
     public String getCouponCode() {
-        return couponCode;
+        return coupon.getCode();
     }
 
     public Instant getTimestamp() {
