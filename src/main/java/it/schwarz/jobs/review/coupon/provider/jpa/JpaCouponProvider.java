@@ -35,8 +35,8 @@ public class JpaCouponProvider implements CouponProvider {
     @Override
     @Transactional(readOnly = true)
     public List<Coupon> findAll() {
-        return couponJpaRepository.findAll().stream()
-                .map(this::jpaToDomain)
+        return couponJpaRepository.findAllWithApplicationCount().stream()
+                .map(this::projectionToDomain)
                 .toList();
     }
 
@@ -72,6 +72,16 @@ public class JpaCouponProvider implements CouponProvider {
                 coupon.getDiscount().toBigDecimal(),
                 coupon.getDescription(),
                 coupon.getMinBasketValue().toBigDecimal()
+        );
+    }
+
+    private Coupon projectionToDomain(CouponWithApplicationCount projection) {
+        return new Coupon(
+                projection.getCode(),
+                AmountOfMoney.of(projection.getDiscount()),
+                AmountOfMoney.of(projection.getMinBasketValue()),
+                projection.getDescription(),
+                projection.getApplicationCount()
         );
     }
 
