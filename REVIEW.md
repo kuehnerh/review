@@ -476,6 +476,7 @@ once to validate, once inside getCouponApplications().
 ### Fix
 Fetch the coupon once
 Pass the already-fetched Coupon downstream instead of re-querying.
+
 ---
 ## 4.7 Duplicate BasketValueTooLowException throws
 ### Problem
