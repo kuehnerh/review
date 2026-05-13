@@ -36,6 +36,7 @@ api/
 ```
 This mapper should convert between domain entities and DTOs, ensuring that
 DTOs should remain plain transport objects without domain knowledge.
+
 ---
 
 ## 1.2 `applicationCount` Does Not Belong on the Domain Entity
@@ -44,6 +45,7 @@ The `applicationCount` field is derived from persistence logic and should not ex
 ### Recommendation
 Remove it from Coupon and let the application service fetch the count separately 
 and pass it as a plain int into the response DTO.
+
 ---
 ## 1.3 `CouponProvider` Is in the Wrong Package
 Current Structure
@@ -62,6 +64,7 @@ domain/interfaces/
 ## 1.4 `CouponAppConfig` wires all three layers
 ### Problem
 One config class knowing domain, JPA, and web becomes a maintenance burden.
+
 ### Recommendation
 Split configuration into separate classes:
 ```text
@@ -101,6 +104,7 @@ Introduce a CouponUseCase interface, so controller depends on that.
 ### Problem
 Switching providers requires commenting/uncommenting beans.
 In CouponAppConfig.java, on the two @Bean methods that register JpaCouponProvider and InMemoryCouponProvider.
+
 ### Recommendation
 Use Spring Profiles:
 ```text
@@ -116,6 +120,7 @@ Use Spring Profiles:
 ### Recommendation
 Throw UnsupportedOperationException or implement a proper in-memory list to track applications.
 Doing nothing makes the in-memory provider behave differently from JPA, hiding bugs during testing.
+
 ---
 ## 2.3 Negative Values Allowed in `AmountOfMoney`
 ### Problem
@@ -134,6 +139,7 @@ Both basketValue < discount and basketValue < minBasketValue throw the same exce
 ### Recommendation
 Enforce minBasketValue >= discount at coupon creation so the two conditions can never conflict,
 or throw distinct exceptions so the caller knows exactly which rule was violated.
+
 ---
 ## 2.5 Error Messages Leak Internal Details
 ### Problem
@@ -147,6 +153,7 @@ return ResponseEntity.status(500).body(e.getMessage());
 // Good
 log.error("Coupon application failed", e);
 return ResponseEntity.status(500).body("An unexpected error occurred.");
+
 ```
 ---
 ## 2.6 Missing `@Transactional` on Read Methods
@@ -164,8 +171,10 @@ Use Transactional on relevant read methods:
 ## 2.7 Constructor Parameter Order Mismatch
 ### Problem
 Constructor parameter order differs from field declaration order, making it easy to pass values to the wrong field silently.
+
 ### Recommendation
 Align parameter order with field declarations, or use a builder to make construction explicit.
+
 ```text
 // Fields declared as:
 private final String code;
