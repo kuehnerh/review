@@ -91,6 +91,7 @@ Examples include:
 `BasketValueTooLowException`
 `CouponAlreadyExistsException`
 `CouponCodeNotFoundException`
+
 ---
 ## 1.6 Missing Inbound Port Interface
 ### Problem
