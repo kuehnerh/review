@@ -196,6 +196,84 @@ Coupon.builder()
     .build();
 ```
 ---
+## 2.8 No coupon expiry validation
+### Problem
+Coupon has no validFrom / validUntil fields 
+expired coupons can be applied indefinitely with no time-based enforcement.
+### Recommendation
+```text
+// Add to Coupon entity
+private final Instant validFrom;
+private final Instant validUntil;
+
+// Add to applyCoupon() in CouponUseCases
+Instant now = Instant.now();
+if (coupon.getValidUntil() != null && now.isAfter(coupon.getValidUntil())) {
+    throw new CouponExpiredException("Coupon " + couponCode + " has expired.");
+}
+if (coupon.getValidFrom() != null && now.isBefore(coupon.getValidFrom())) {
+    throw new CouponNotYetValidException("Coupon " + couponCode + " is not yet valid.");
+}
+```
+---
+## 2.9 Swagger Exposed in Production
+### Problem
+No environment-specific Swagger config 
+API docs and schema are publicly accessible in production.
+### Recommendation
+```text
+# application-dev.properties
+springdoc.swagger-ui.enabled=true
+springdoc.api-docs.enabled=true
+
+# application-prd.properties
+springdoc.swagger-ui.enabled=false
+springdoc.api-docs.enabled=false
+```
+---
+## 2.10 No Input Validation on REST Layer
+### Problem
+CreateCouponRequestDto has no validation annotations 
+null, blank, or negative values pass through to the domain silently.
+
+### Recommendation
+```text
+// CreateCouponRequestDto
+public record CreateCouponRequestDto(
+    @NotBlank String code,
+    @NotBlank String description,
+    @Positive BigDecimal discount,
+    @Positive BigDecimal minBasketValue
+) {}
+
+// CouponRestController
+public ResponseEntity<?> createCoupon(@Valid @RequestBody CreateCouponRequestDto request) {}
+```
+---
+## 2.11 Coupon Code Case Sensitivity Undefined
+### Problem
+here is no defined or enforced rule for coupon code casing 
+"SAVE10" and "save10" can be created as two separate coupons silently. 
+This is likely unintentional and could cause duplicate coupon confusion in production.
+
+### Recommendation
+Either enforce uppercase-only at the API boundary:
+
+```text
+// Option A — enforce uppercase on creation
+@NotBlank
+@Pattern(regexp = "[A-Z0-9_-]+", message = "Coupon code must be uppercase alphanumeric")
+private String code;
+```
+Or explicitly document the intent if case-sensitivity is intentional:
+```text
+// Option B — document the rule clearly
+/**
+ * Coupon codes are case-sensitive. "SAVE10" and "save10" are treated as distinct coupons.
+ * Codes should follow the format: uppercase alphanumeric only.
+ */
+```
+---
 
 # 3. Critical Bugs
 ## 3.1 `LazyInitializationException`
@@ -224,7 +302,7 @@ or adjust fetch strategy appropriately.
 Validation and registration happen in separate operations,
 a concurrent request can sneak in between them and bypass business rules.
 ### Risk
-Concurrent requests may bypass business guarantees.
+I found this particularly concerning because concurrent requests may bypass business guarantees.
 ### Fix
 ```text
 // Bad
@@ -258,6 +336,55 @@ private final Set<Coupon> coupons = new HashSet<>();
 private final Set<Coupon> coupons = ConcurrentHashMap.newKeySet();
 ```
 ---
+
+---
+## 3.4 IllegalStateException Caught to Detect Duplicates
+### Problem
+CouponUseCases catches IllegalStateException and assumes it means a duplicate coupon 
+any other runtime failure would be silently misidentified as a duplicate.
+### Fix
+
+```text
+// Bad — too generic, masks other errors
+} catch (IllegalStateException ex) {
+        throw new CouponAlreadyExistsException(ex.getMessage());
+        }
+
+        // Good — throw specific exception
+        throw new CouponAlreadyExistsException("Coupon already exists: " + coupon.getCode());
+```
+
+## 3.5 ApplicationJpaRepository Wrong Generic Type
+### Problem
+ApplicationJpaRepository declares JpaRepository<ApplicationJpaEntity, String> but the id field in ApplicationJpaEntity is long
+calling findById() will throw a runtime error.
+### Fix
+Change to JpaRepository<ApplicationJpaEntity, Long>
+```text
+// Bad
+public interface ApplicationJpaRepository extends JpaRepository<ApplicationJpaEntity, String> {}
+
+// Good
+public interface ApplicationJpaRepository extends JpaRepository<ApplicationJpaEntity, Long> {}
+```
+---
+## 3.6 data.sql Not Idempotent
+### Problem
+Seed data is inserted on every startup with no existence check 
+on restart it either fails with a duplicate key error or inserts duplicate rows depending on DB config.
+### Fix
+```text
+-- Bad
+INSERT INTO COUPON (CODE, DISCOUNT, ...) VALUES ('SAVE10', 10.00, ...);
+
+-- Good
+INSERT INTO COUPON (CODE, DISCOUNT, ...) 
+SELECT 'SAVE10', 10.00, ... WHERE NOT EXISTS (
+    SELECT 1 FROM COUPON WHERE CODE = 'SAVE10'
+);
+```
+---
+
 # 4. Performance Issues
 ## 4.1 N+1 Query Problem in `getCoupons()`
 ### Problem
@@ -322,8 +449,9 @@ couponJpaRepository.save(toPersist);
 try {
     return couponJpaRepository.save(toPersist);
 } catch (DataIntegrityViolationException e) {
-    throw new IllegalStateException("Coupon already exists: " + coupon.getCode());
+    throw new CouponAlreadyExistsException("Coupon already exists: " + coupon.getCode());
 }
+
 ```
 ---
 ## 4.5 No @Transactional(readOnly = true) on read operations
@@ -349,7 +477,7 @@ once to validate, once inside getCouponApplications().
 Fetch the coupon once
 Pass the already-fetched Coupon downstream instead of re-querying.
 ---
-## 4.6 Duplicate BasketValueTooLowException throws
+## 4.7 Duplicate BasketValueTooLowException throws
 ### Problem
 Two separate checks throw the same exception
 validation logic is split, any change needs updating in two places.
@@ -357,6 +485,50 @@ validation logic is split, any change needs updating in two places.
 Consolidate into a single validateBasket(basket, coupon) method.
 
 ---
+
+## 4.8 spring.jpa.open-in-view Enabled by Default
+### Problem
+Spring Boot enables open-in-view by default, keeping the JPA session open for the entire HTTP request lifecycle
+holding DB connections longer than needed and masking missing @Transactional boundaries.
+### Fix
+
+```text
+# Add to both property files
+spring.jpa.open-in-view=false
+```
+
+Then ensure all DB access is explicitly wrapped in @Transactional
+
+---
+
+## 4.9 findAll() Has No Pagination
+### Problem
+
+findAll() loads every coupon in a single query with no limit 
+as data grows this will exhaust memory and slow response times.
+### Fix
+
+```text
+// Bad
+List<Coupon> findAll();
+
+// Good
+Page<Coupon> findAll(Pageable pageable);
+```
+---
+## 4.10  No Index on APPLICATION.COUPON_CODE
+### Problem
+
+Every getCouponApplications() and count query does a full table scan on the APPLICATION table
+performance degrades as application records grow.
+### Fix
+
+```text
+@Table(name = "APPLICATION", indexes = @Index(columnList = "COUPON_CODE"))
+public class ApplicationJpaEntity { ... }
+```
+---
+
 # 5. Test Coverage Gaps
 ## 5.1 Missing Boundary Test
 ### Missing Case
