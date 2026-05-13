@@ -186,3 +186,65 @@ Coupon.builder()
     .build();
 ```
 ---
+
+# 3. Critical Bugs
+## 3.1 `LazyInitializationException`
+### Problem
+`getCouponApplications()` accesses a lazily loaded collection 
+without an active transaction and can cause causing a runtime crash.
+### Fix :
+Add:
+```java
+// Bad
+public List<CouponApplication> getCouponApplications(String code) {
+   return couponRepository.findByCode(code).getApplications(); // session already closed
+}
+
+// Good
+@Transactional(readOnly = true)
+public List<CouponApplication> getCouponApplications(String code) {
+   return couponRepository.findByCode(code).getApplications();
+}
+```
+or adjust fetch strategy appropriately.
+
+---
+## 3.2 `applyCoupon()` Is Not Atomic
+### Problem
+Validation and registration happen in separate operations,
+a concurrent request can sneak in between them and bypass business rules.
+### Risk
+Concurrent requests may bypass business guarantees.
+### Fix
+```java
+// Bad
+validateCoupon(code, basketValue);   // step 1
+registerApplication(code, userId);   // step 2 — not protected
+
+// Good
+@Transactional
+public void applyCoupon(String code, String userId, double basketValue) {
+   validateCoupon(code, basketValue);
+   registerApplication(code, userId);
+}
+```
+Wrap the entire operation in a single transaction boundary.
+
+---
+## 3.3 `InMemoryCouponProvider` Is Not Thread-Safe
+### Problem
+`HashSet` allows race conditions under concurrent requests 
+two threads can read and write simultaneously, corrupting state.
+### Fix
+Use:
+`ConcurrentHashMap.newKeySet()`
+or `Collections.synchronizedSet()`
+
+```java
+// Bad
+private final Set<Coupon> coupons = new HashSet<>();
+
+// Good
+private final Set<Coupon> coupons = ConcurrentHashMap.newKeySet();
+```
+---
