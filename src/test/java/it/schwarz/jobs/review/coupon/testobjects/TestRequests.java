@@ -21,6 +21,10 @@ public class TestRequests {
     }
 
     public ApplyCouponRequestDto invalidApplicationOfNotExistingCode() {
-        return new ApplyCouponRequestDto(new BasketDto(new BigDecimal("60.00")), "<NOT-EXISTING-CODE>");
+        return new ApplyCouponRequestDto(new BasketDto(new BigDecimal("60.00")), "NON_EXISTING_CODE");
+    }
+
+    public ApplyCouponRequestDto invalidApplicationWithBasketTooLow() {
+        return new ApplyCouponRequestDto(new BasketDto(new BigDecimal("10.00")), "TEST_05_50");
     }
 }

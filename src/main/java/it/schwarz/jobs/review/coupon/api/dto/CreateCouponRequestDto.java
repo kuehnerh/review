@@ -2,8 +2,9 @@ package it.schwarz.jobs.review.coupon.api.dto;
 
 import it.schwarz.jobs.review.coupon.domain.entity.AmountOfMoney;
 import it.schwarz.jobs.review.coupon.domain.entity.Coupon;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -11,22 +12,22 @@ import java.math.BigDecimal;
 
 public record CreateCouponRequestDto(
 
-        @NotNull
+        @NotBlank
         @Size(min = 1, max = 20)
         String code,
 
         @NotNull
-        @Min(0)
-        @Max(10000)
+        @DecimalMin("0.01")
+        @DecimalMax("10000.00")
         BigDecimal discount,
 
         @NotNull
-        @Min(0)
-        @Max(10000)
+        @DecimalMin("0.00")
+        @DecimalMax("10000.00")
         BigDecimal minBasketValue,
 
-        @NotNull
-        @Size(min = 1, max = 1000)
+        @NotBlank
+        @Size(max = 1000)
         String description) {
 
     public Coupon toCoupon() {

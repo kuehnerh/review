@@ -1,7 +1,14 @@
 package it.schwarz.jobs.review.coupon.provider.jpa;
 
-
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 import java.time.Instant;
 
@@ -12,29 +19,29 @@ public class ApplicationJpaEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID")
-    private long id;
+    private Long id;
 
-    @Column(name = "COUPON_CODE", nullable = false)
-    private String couponCode;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "COUPON_CODE", nullable = false)
+    private CouponJpaEntity coupon;
 
     @Column(name = "TIMESTAMP", nullable = false)
     private Instant timestamp;
 
-
     public ApplicationJpaEntity() {
     }
 
-    public ApplicationJpaEntity(String code, Instant timestamp) {
-        this.couponCode = code;
+    public ApplicationJpaEntity(CouponJpaEntity coupon, Instant timestamp) {
+        this.coupon = coupon;
         this.timestamp = timestamp;
     }
 
-    public long getId() {
+    public Long getId() {
         return id;
     }
 
-    public String getCouponCode() {
-        return couponCode;
+    public CouponJpaEntity getCoupon() {
+        return coupon;
     }
 
     public Instant getTimestamp() {

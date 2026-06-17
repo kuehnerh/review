@@ -1,4 +1,4 @@
-package it.schwarz.jobs.review.coupon.domain.usecase;
+package it.schwarz.jobs.review.coupon.domain.coupon;
 
 import it.schwarz.jobs.review.coupon.domain.entity.Coupon;
 import it.schwarz.jobs.review.coupon.domain.entity.CouponApplications;
@@ -13,7 +13,7 @@ public interface CouponProvider {
 
     Optional<Coupon> findById(String couponCode);
 
-    void registerCouponApplication(String couponCode);
+    void registerCouponApplication(Coupon coupon);
 
     Optional<CouponApplications> getCouponApplications(String couponCode);
 }

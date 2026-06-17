@@ -26,9 +26,14 @@ To run the application you should set the according profile of the environment.
 #### IDE
 Set the profile to "dev" in the settings of your IDE.
 
-#### Development Environment
-`java -jar -Dspring.profiles.active=dev ./target/coupon-0.0.1-SNAPSHOT.jar`
+a
 
-#### Production Environment
-`java -jar -Dspring.profiles.active=prd ./target/coupon-0.0.1-SNAPSHOT.jar`
+### API Documentation
 
+Once the application is running, the interactive Swagger UI is available at:
+
+`http://localhost:8080/swagger-ui.html`
+
+### Health Check
+
+`http://localhost:8080/actuator/health`

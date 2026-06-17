@@ -3,10 +3,14 @@ package it.schwarz.jobs.review.coupon.provider.inmem;
 import it.schwarz.jobs.review.coupon.domain.entity.AmountOfMoney;
 import it.schwarz.jobs.review.coupon.domain.entity.Coupon;
 import it.schwarz.jobs.review.coupon.domain.entity.CouponApplications;
-import it.schwarz.jobs.review.coupon.domain.usecase.CouponProvider;
+import it.schwarz.jobs.review.coupon.domain.coupon.CouponProvider;
 
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * InMemory Implementation to simplify local test and development.
@@ -14,61 +18,68 @@ import java.util.*;
  */
 public class InMemoryCouponProvider implements CouponProvider {
 
-    private final Set<Coupon> coupons = new HashSet<>();
-    private final Set<CouponApplications> couponApplications = new HashSet<>();
+    private final Map<String, Coupon> coupons = new ConcurrentHashMap<>();
+    private final Map<String, CouponApplications> couponApplications = new ConcurrentHashMap<>();
 
     public InMemoryCouponProvider() {
-        // Test Coupons
-        coupons.add(new Coupon("TEST_05_50", AmountOfMoney.of("5.00"), AmountOfMoney.of("50.00"), "5 for 50"));
-        coupons.add(new Coupon("TEST_15_100", AmountOfMoney.of("15.00"), AmountOfMoney.of("100.00"), "15 for 100"));
-        coupons.add(new Coupon("TEST_40_200", AmountOfMoney.of("40.00"), AmountOfMoney.of("200.00"), "40  for 200"));
+        List.of(
+                new Coupon("TEST_05_50",  AmountOfMoney.of("5.00"),  AmountOfMoney.of("50.00"),  "5 for 50"),
+                new Coupon("TEST_15_100", AmountOfMoney.of("15.00"), AmountOfMoney.of("100.00"), "15 for 100"),
+                new Coupon("TEST_40_200", AmountOfMoney.of("40.00"), AmountOfMoney.of("200.00"), "40  for 200")
+        ).forEach(c -> coupons.put(c.code(), c));
 
-
-        // Test DateTimes
-        var applicationDateTimes = new ArrayList<Instant>();
-        applicationDateTimes.add(Instant.now().plusSeconds(1));
-        applicationDateTimes.add(Instant.now().plusSeconds(2));
-        applicationDateTimes.add(Instant.now().plusSeconds(3));
-        applicationDateTimes.add(Instant.now().plusSeconds(4));
-        couponApplications.add(
-                new CouponApplications("TEST_05_50", applicationDateTimes)
+        var now = Instant.now();
+        var applicationDateTimes = List.of(
+                now.plusSeconds(1),
+                now.plusSeconds(2),
+                now.plusSeconds(3),
+                now.plusSeconds(4)
         );
+        couponApplications.put("TEST_05_50", new CouponApplications("TEST_05_50", applicationDateTimes));
     }
 
 
     @Override
     public Coupon createCoupon(Coupon coupon) {
-        // Coupon must not already exist
-        var foundCoupon = this.findById(coupon.getCode());
-        if (foundCoupon.isPresent()) {
-            throw new IllegalStateException("Coupon already exists: " + coupon.getCode());
+        if (coupons.putIfAbsent(coupon.code(), coupon) != null) {
+            throw new IllegalStateException("Coupon already exists: " + coupon.code());
         }
-
-        coupons.add(coupon);
         return coupon;
     }
 
     @Override
     public List<Coupon> findAll() {
-        return coupons.stream().toList();
+        return coupons.values()
+                .stream()
+                .map(this::withCount)
+                .toList();
     }
 
     @Override
     public Optional<Coupon> findById(String couponCode) {
-        return coupons.stream()
-                .filter(it -> it.getCode().equals(couponCode))
-                .findFirst();
+        return Optional.ofNullable(coupons.get(couponCode)).map(this::withCount);
     }
 
     @Override
-    public void registerCouponApplication(String couponCode) {
-        // Intentionally left blank, because it is currently not used
+    public void registerCouponApplication(Coupon coupon) {
+        couponApplications.compute(coupon.code(), (code, existing) -> {
+            List<Instant> updated = new ArrayList<>(existing != null ? existing.applicationTimestamps() : List.of());
+            updated.add(Instant.now());
+            return new CouponApplications(code, updated);
+        });
     }
 
     @Override
     public Optional<CouponApplications> getCouponApplications(String couponCode) {
-        return couponApplications.stream()
-                .filter(it -> it.getCouponCode().equals(couponCode))
-                .findFirst();
+        if (!coupons.containsKey(couponCode)) {
+            return Optional.empty();
+        }
+        return Optional.of(couponApplications.getOrDefault(couponCode, new CouponApplications(couponCode, List.of())));
+    }
+
+    private Coupon withCount(Coupon coupon) {
+        CouponApplications applications = couponApplications.get(coupon.code());
+        long count = applications == null ? 0 : applications.applicationTimestamps().size();
+        return new Coupon(coupon.code(), coupon.discount(), coupon.minBasketValue(), coupon.description(), count);
     }
 }

@@ -11,7 +11,7 @@ public record GetCouponApplicationsResponseDto(
 ) {
     public static GetCouponApplicationsResponseDto of(CouponApplications couponApplications) {
         return new GetCouponApplicationsResponseDto(
-                couponApplications.getCouponCode(),
-                couponApplications.getApplicationTimestamps());
+                couponApplications.couponCode(),
+                couponApplications.applicationTimestamps());
     }
 }

@@ -10,9 +10,9 @@ public record ApplyCouponResponseDto(
         BigDecimal appliedDiscount) {
 
     public static ApplyCouponResponseDto of(ApplicationResult applicationResult) {
-        return new ApplyCouponResponseDto(new BasketDto(
-                applicationResult.getBasket().getValue().toBigDecimal()),
-                applicationResult.getAppliedCoupon().getDiscount().toBigDecimal()
+        return new ApplyCouponResponseDto(
+                new BasketDto(applicationResult.discountedBasketValue().toBigDecimal()),
+                applicationResult.appliedCoupon().discount().toBigDecimal()
         );
     }
 }

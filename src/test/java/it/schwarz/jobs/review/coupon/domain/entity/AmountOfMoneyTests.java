@@ -1,11 +1,11 @@
 package it.schwarz.jobs.review.coupon.domain.entity;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AmountOfMoneyTests {
 
@@ -14,28 +14,32 @@ class AmountOfMoneyTests {
         assertThat(AmountOfMoney.ZERO.toBigDecimal()).isZero();
     }
 
-    @Test
-    void testIsGreaterThan() {
+    @ParameterizedTest
+    @CsvSource({
+            "1.22, true",
+            "1.00, true",
+            "0,    true",
+            "-1.23, true",
+            "1.23, false",
+            "1.3,  false"
+    })
+    void testIsGreaterThan(String other, boolean expected) {
         var amount = AmountOfMoney.of("1.23");
-
-        assertTrue(amount.isGreaterThan(AmountOfMoney.of("1.22")));
-        assertTrue(amount.isGreaterThan(AmountOfMoney.of("1.00")));
-        assertTrue(amount.isGreaterThan(AmountOfMoney.of("0")));
-        assertTrue(amount.isGreaterThan(AmountOfMoney.of("-1.23")));
-        assertFalse(amount.isGreaterThan(AmountOfMoney.of("1.23")));
-        assertFalse(amount.isGreaterThan(AmountOfMoney.of("1.3")));
+        assertThat(amount.isGreaterThan(AmountOfMoney.of(other))).isEqualTo(expected);
     }
 
-    @Test
-    void testIsLessThan() {
+    @ParameterizedTest
+    @CsvSource({
+            "1.22, false",
+            "1.00, false",
+            "0,    false",
+            "-1.23, false",
+            "1.23, false",
+            "1.3,  true"
+    })
+    void testIsLessThan(String other, boolean expected) {
         var amount = AmountOfMoney.of("1.23");
-
-        assertFalse(amount.isLessThan(AmountOfMoney.of("1.22")));
-        assertFalse(amount.isLessThan(AmountOfMoney.of("1.00")));
-        assertFalse(amount.isLessThan(AmountOfMoney.of("0")));
-        assertFalse(amount.isLessThan(AmountOfMoney.of("-1.23")));
-        assertFalse(amount.isLessThan(AmountOfMoney.of("1.23")));
-        assertTrue(amount.isLessThan(AmountOfMoney.of("1.3")));
+        assertThat(amount.isLessThan(AmountOfMoney.of(other))).isEqualTo(expected);
     }
 
     @Test
@@ -49,7 +53,13 @@ class AmountOfMoneyTests {
     @Test
     void testCreationWithNull() {
         assertThatNullPointerException().isThrownBy(
-                () -> AmountOfMoney.of((String)null)
+                () -> AmountOfMoney.of((String) null)
         );
+    }
+
+    @Test
+    void testSubtract() {
+        var result = AmountOfMoney.of("5.00").subtract(AmountOfMoney.of("2.00"));
+        assertThat(result.toBigDecimal()).isEqualByComparingTo("3.00");
     }
 }

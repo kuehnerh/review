@@ -26,7 +26,22 @@ public class AmountOfMoney {
         return (amount.compareTo(otherAmount.amount) < 0);
     }
 
+    public AmountOfMoney subtract(AmountOfMoney other) {
+        return new AmountOfMoney(this.amount.subtract(other.amount));
+    }
+
     public BigDecimal toBigDecimal() {
         return amount;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (!(o instanceof AmountOfMoney other)) return false;
+        return amount.compareTo(other.amount) == 0;
+    }
+
+    @Override
+    public int hashCode() {
+        return amount.stripTrailingZeros().hashCode();
     }
 }

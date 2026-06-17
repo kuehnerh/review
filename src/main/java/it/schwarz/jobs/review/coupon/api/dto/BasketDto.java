@@ -2,16 +2,16 @@ package it.schwarz.jobs.review.coupon.api.dto;
 
 import it.schwarz.jobs.review.coupon.domain.entity.AmountOfMoney;
 import it.schwarz.jobs.review.coupon.domain.entity.Basket;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 
 public record BasketDto(
         @NotNull
-        @Min(0)
-        @Max(10000)
+        @DecimalMin("0.01")
+        @DecimalMax("10000.00")
         BigDecimal value
 ) {
     public Basket toBasket() {
